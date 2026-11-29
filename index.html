@@ -1512,22 +1512,27 @@
       return '';
     }
 
-    async function fetchFirstItemFromRss(rssUrl) {
-      const apiUrl = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl);
-      const response = await fetch(apiUrl);
+    async function fetchFirstItemFromRss(rssUrl, playlistIdForLink = '') {
+      const apiUrl = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl) + '&_t=' + Date.now();
+      const response = await fetch(apiUrl, { cache: 'no-store' });
       const data = await response.json();
 
       if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
-        const firstItem = data.items[0];
-        const videoId =
-          extractYouTubeVideoId(firstItem.guid) ||
-          extractYouTubeVideoId(firstItem.link);
+        for (const entry of data.items) {
+          const videoId =
+            extractYouTubeVideoId(entry.guid) ||
+            extractYouTubeVideoId(entry.link);
 
-        if (videoId) {
-          return {
-            videoId,
-            link: firstItem.link || ('https://www.youtube.com/watch?v=' + videoId)
-          };
+          if (videoId) {
+            const defaultLink = playlistIdForLink
+              ? `https://www.youtube.com/watch?v=${videoId}&list=${playlistIdForLink}`
+              : `https://www.youtube.com/watch?v=${videoId}`;
+
+            return {
+              videoId,
+              link: entry.link || defaultLink
+            };
+          }
         }
       }
       return null;
@@ -1541,7 +1546,7 @@
 
       try {
         const playlistRss = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + ARCHIVE_PLAYLIST_ID;
-        const item = await fetchFirstItemFromRss(playlistRss);
+        const item = await fetchFirstItemFromRss(playlistRss, ARCHIVE_PLAYLIST_ID);
 
         if (item && item.videoId) {
           player.src = 'https://www.youtube.com/embed/' + item.videoId;
@@ -1564,16 +1569,16 @@
 
       try {
         const livePlaylistRss = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + LIVE_PLAYLIST_ID;
-        const item = await fetchFirstItemFromRss(livePlaylistRss);
+        const item = await fetchFirstItemFromRss(livePlaylistRss, LIVE_PLAYLIST_ID);
 
         if (item && item.videoId) {
           emptyArea.classList.add('hidden-box');
           activeArea.style.display = 'block';
 
-          linkEl.href = item.link;
+          linkEl.href = `https://www.youtube.com/watch?v=${item.videoId}&list=${LIVE_PLAYLIST_ID}`;
           linkEl.textContent = 'YouTubeで開く →';
 
-          iframeEl.src = 'https://www.youtube.com/embed/' + item.videoId + '?autoplay=1&mute=1';
+          iframeEl.src = `https://www.youtube.com/embed/${item.videoId}?list=${LIVE_PLAYLIST_ID}&autoplay=1&mute=1`;
           wrapEl.classList.remove('hidden-box');
           return;
         }
@@ -1831,4 +1836,4 @@
   </script>
 </body>
 </html>
-```[cite: 2]
+```[cite: 3]
