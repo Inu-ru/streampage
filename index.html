@@ -1113,13 +1113,13 @@
           </div>
         </div>
 
-        <!-- LIVEセクション一番下：再生リスト（PLy__n2IwFh6mVpPGnTo8-6fOVIc-20DcK）の先頭動画を自動取得（タイトル表記なし） -->
+        <!-- LIVEセクション一番下：再生リスト（PLU__yvDTjsog）の先頭動画を自動取得（タイトル表記なし） -->
         <div id="upcoming-live-box" class="upcoming-live-box">
           <div id="upcoming-active-area">
             <div class="upcoming-live-header">
               <div class="upcoming-live-label">🗓️ 配信予定/配信中</div>
               <a id="upcoming-live-link"
-                 href="https://www.youtube.com/playlist?list=PLy__n2IwFh6mVpPGnTo8-6fOVIc-20DcK"
+                 href="https://www.youtube.com/playlist?list=PLU__yvDTjsog"
                  target="_blank"
                  rel="noopener noreferrer"
                  class="btn-schedule-link"
@@ -1483,7 +1483,7 @@
   </footer>
 
   <script>
-    const LIVE_PLAYLIST_ID = 'PLy__n2IwFh6mVpPGnTo8-6fOVIc-20DcK';
+    const LIVE_PLAYLIST_ID = 'PLU__yvDTjsog';
     const ARCHIVE_PLAYLIST_ID = 'PLQXss-R88kso';
     const TRANSITION_STORAGE_KEY = 'inuru_intro_transition_played';
 
@@ -1512,9 +1512,47 @@
       return '';
     }
 
-    async function fetchFirstItemFromRss(rssUrl, playlistIdForLink = '') {
+    function buildFirstResult(videoId, link, playlistIdForLink) {
+      if (!videoId) return null;
+      const defaultLink = playlistIdForLink
+        ? `https://www.youtube.com/watch?v=${videoId}&list=${playlistIdForLink}`
+        : `https://www.youtube.com/watch?v=${videoId}`;
+      return {
+        videoId,
+        link: link || defaultLink
+      };
+    }
+
+    async function fetchFirstItemFromXml(rssUrl, playlistIdForLink = '') {
+      const response = await fetch(rssUrl, { cache: 'no-store' });
+      if (!response.ok) return null;
+      const xmlText = await response.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'application/xml');
+      const entries = Array.from(doc.querySelectorAll('entry'));
+
+      for (const entry of entries) {
+        const ytVideoIdEl = entry.getElementsByTagName('yt:videoId')[0];
+        const linkEl = entry.querySelector('link[href]');
+        const idEl = entry.querySelector('id');
+
+        const videoId =
+          (ytVideoIdEl && ytVideoIdEl.textContent && ytVideoIdEl.textContent.trim()) ||
+          extractYouTubeVideoId(idEl && idEl.textContent) ||
+          extractYouTubeVideoId(linkEl && linkEl.getAttribute('href'));
+
+        if (videoId) {
+          const href = linkEl ? linkEl.getAttribute('href') : '';
+          return buildFirstResult(videoId, href, playlistIdForLink);
+        }
+      }
+      return null;
+    }
+
+    async function fetchFirstItemFromRss2Json(rssUrl, playlistIdForLink = '') {
       const apiUrl = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl) + '&_t=' + Date.now();
       const response = await fetch(apiUrl, { cache: 'no-store' });
+      if (!response.ok) return null;
       const data = await response.json();
 
       if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
@@ -1524,17 +1562,29 @@
             extractYouTubeVideoId(entry.link);
 
           if (videoId) {
-            const defaultLink = playlistIdForLink
-              ? `https://www.youtube.com/watch?v=${videoId}&list=${playlistIdForLink}`
-              : `https://www.youtube.com/watch?v=${videoId}`;
-
-            return {
-              videoId,
-              link: entry.link || defaultLink
-            };
+            return buildFirstResult(videoId, entry.link, playlistIdForLink);
           }
         }
       }
+      return null;
+    }
+
+    async function fetchFirstItemFromRss(rssUrl, playlistIdForLink = '') {
+      const cacheBustedRssUrl = rssUrl + (rssUrl.includes('?') ? '&' : '?') + '_t=' + Date.now();
+      try {
+        const fromXml = await fetchFirstItemFromXml(cacheBustedRssUrl, playlistIdForLink);
+        if (fromXml) return fromXml;
+      } catch (e) {
+        // XML直接取得がCORS等で制限される場合はrss2jsonへフォールバック
+      }
+
+      try {
+        const fromApi = await fetchFirstItemFromRss2Json(rssUrl, playlistIdForLink);
+        if (fromApi) return fromApi;
+      } catch (e) {
+        return null;
+      }
+
       return null;
     }
 
@@ -1558,7 +1608,7 @@
       }
     })();
 
-    // LIVEセクション一番下：再生リスト（PLy__n2IwFh6mVpPGnTo8-6fOVIc-20DcK）の先頭動画を自動取得し「配信予定/配信中」として表示（タイトル非表示）
+    // LIVEセクション一番下：再生リスト（PLU__yvDTjsog）の先頭動画を自動取得し「配信予定/配信中」として表示（タイトル非表示）
     (async function initAutoUpcomingOrLive() {
       const activeArea = document.getElementById('upcoming-active-area');
       const emptyArea = document.getElementById('upcoming-empty-area');
@@ -1836,4 +1886,4 @@
   </script>
 </body>
 </html>
-```[cite: 3]
+```[cite: 3, 4]
