@@ -1599,7 +1599,7 @@
         const item = await fetchFirstItemFromRss(playlistRss, ARCHIVE_PLAYLIST_ID);
 
         if (item && item.videoId) {
-          player.src = 'https://www.youtube.com/embed/' + item.videoId;
+          player.src = `https://www.youtube.com/embed/${item.videoId}?list=${ARCHIVE_PLAYLIST_ID}`;
           return;
         }
         boxEl.style.display = 'none';
@@ -1886,4 +1886,4 @@
   </script>
 </body>
 </html>
-```[cite: 3, 4]
+```[cite: 5]
